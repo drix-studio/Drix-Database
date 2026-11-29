@@ -1,0 +1,40 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/drix-core",
+    "crates/drix-storage",
+    "crates/drix-sql",
+    "crates/drix-engine",
+    "crates/drix-server",
+    "crates/drix-cli",
+]
+exclude = ["desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Drix"]
+
+[workspace.dependencies]
+drix-core = { path = "crates/drix-core" }
+drix-storage = { path = "crates/drix-storage" }
+drix-sql = { path = "crates/drix-sql" }
+drix-engine = { path = "crates/drix-engine" }
+parking_lot = { version = "0.12", features = ["arc_lock", "send_guard"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+uuid = { version = "1", features = ["v4"] }
+rust_decimal = { version = "1", features = ["maths"] }
+crc32fast = "1"
+rand = "0.8"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+
+[profile.dev.package."*"]
+opt-level = 2

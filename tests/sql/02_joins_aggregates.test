@@ -1,0 +1,131 @@
+statement ok
+CREATE TABLE teams (id INT PRIMARY KEY, name TEXT NOT NULL)
+
+statement ok
+CREATE TABLE players (id INT PRIMARY KEY, team_id INT REFERENCES teams(id), name TEXT, goals INT, salary DECIMAL(10,2))
+
+statement ok
+INSERT INTO teams VALUES (1, 'Lions'), (2, 'Tigers'), (3, 'Bears')
+
+statement ok
+INSERT INTO players VALUES
+ (1, 1, 'Ann', 10, 1000.50),
+ (2, 1, 'Ben', 5, 2000.25),
+ (3, 2, 'Cid', 7, 1500),
+ (4, NULL, 'Dee', 2, 500),
+ (5, 2, 'Eli', 0, NULL)
+
+query
+SELECT p.name, t.name FROM players p JOIN teams t ON t.id = p.team_id ORDER BY p.id
+----
+Ann|Lions
+Ben|Lions
+Cid|Tigers
+Eli|Tigers
+
+query
+SELECT p.name, t.name FROM players p LEFT JOIN teams t ON t.id = p.team_id ORDER BY p.id
+----
+Ann|Lions
+Ben|Lions
+Cid|Tigers
+Dee|NULL
+Eli|Tigers
+
+query
+SELECT t.name, p.name FROM players p RIGHT JOIN teams t ON t.id = p.team_id ORDER BY t.id, p.id
+----
+Lions|Ann
+Lions|Ben
+Tigers|Cid
+Tigers|Eli
+Bears|NULL
+
+query
+SELECT t.name, count(p.id), sum(p.goals), max(p.goals) FROM teams t LEFT JOIN players p ON p.team_id = t.id GROUP BY t.name ORDER BY t.name
+----
+Bears|0|NULL|NULL
+Lions|2|15|10
+Tigers|2|7|7
+
+query
+SELECT team_id, count(*) AS n FROM players GROUP BY team_id HAVING count(*) > 1 ORDER BY n DESC, team_id
+----
+1|2
+2|2
+
+query
+SELECT avg(goals), sum(salary), avg(salary) FROM players
+----
+4.8|5000.75|1250.1875
+
+query
+SELECT string_agg(name, ', ') FROM players WHERE team_id = 1
+----
+Ann, Ben
+
+query
+SELECT count(DISTINCT team_id) FROM players
+----
+2
+
+query
+SELECT DISTINCT team_id FROM players WHERE team_id IS NOT NULL ORDER BY team_id
+----
+1
+2
+
+query
+SELECT name FROM players WHERE team_id IN (SELECT id FROM teams WHERE name LIKE 'T%') ORDER BY name
+----
+Cid
+Eli
+
+query
+SELECT t.name FROM teams t WHERE EXISTS (SELECT 1 FROM players p WHERE p.team_id = t.id AND p.goals > 6) ORDER BY t.name
+----
+Lions
+Tigers
+
+query
+SELECT t.name, (SELECT count(*) FROM players p WHERE p.team_id = t.id) FROM teams t ORDER BY t.id
+----
+Lions|2
+Tigers|2
+Bears|0
+
+query
+SELECT name FROM teams WHERE NOT EXISTS (SELECT 1 FROM players WHERE team_id = teams.id)
+----
+Bears
+
+query
+SELECT x.team, x.total FROM (SELECT team_id AS team, sum(goals) AS total FROM players GROUP BY team_id) x WHERE x.total > 5 ORDER BY x.total DESC
+----
+1|15
+2|7
+
+query
+SELECT goals * 2 AS g2 FROM players ORDER BY g2 DESC LIMIT 1
+----
+20
+
+query
+SELECT team_id, sum(goals) FROM players GROUP BY 1 ORDER BY 2 DESC
+----
+1|15
+2|7
+NULL|2
+
+statement error must appear in the GROUP BY clause
+SELECT name, count(*) FROM players GROUP BY team_id
+
+query
+SELECT count(*) FROM players, teams
+----
+15
+
+query
+SELECT json_agg(name) FROM players WHERE team_id = 2
+----
+["Cid","Eli"]

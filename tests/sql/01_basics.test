@@ -1,0 +1,134 @@
+# Basic DDL, DML and expressions
+
+statement ok
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email VARCHAR(100) UNIQUE,
+  age INT,
+  score FLOAT DEFAULT 0,
+  active BOOL DEFAULT true,
+  created_at TIMESTAMP DEFAULT now()
+)
+
+statement ok
+INSERT INTO users (name, email, age, score) VALUES
+  ('Alice', 'alice@example.com', 31, 9.5),
+  ('Bob', 'bob@example.com', 25, 7.25),
+  ('Carla', NULL, NULL, 8),
+  ('Dan', 'dan@example.com', 42, 6)
+
+query
+SELECT id, name, age FROM users ORDER BY id
+----
+1|Alice|31
+2|Bob|25
+3|Carla|NULL
+4|Dan|42
+
+query
+SELECT name FROM users WHERE age > 30 ORDER BY name
+----
+Alice
+Dan
+
+query
+SELECT name FROM users WHERE age IS NULL
+----
+Carla
+
+query
+SELECT name, active FROM users WHERE email LIKE '%@example.com' AND NOT name = 'Bob' ORDER BY name DESC
+----
+Dan|true
+Alice|true
+
+query
+SELECT count(*), count(age), min(age), max(age), sum(age) FROM users
+----
+4|3|25|42|98
+
+query
+SELECT name FROM users ORDER BY age DESC NULLS LAST LIMIT 2
+----
+Dan
+Alice
+
+query
+SELECT name FROM users ORDER BY age LIMIT 2 OFFSET 1
+----
+Alice
+Dan
+
+query
+SELECT 1 + 2 * 3, 7 / 2, 7 % 3, 1.5 + 1, 'a' || 'b' || 3, -(-4)
+----
+7|3|1|2.5|ab3|4
+
+query
+SELECT upper('drix'), length('héllo'), substr('database', 1, 4), replace('a-b-c', '-', '+'), trim('  x  ')
+----
+DRIX|5|data|a+b+c|x
+
+query
+SELECT coalesce(NULL, NULL, 'x'), nullif(5, 5), greatest(1, 9, 3), least(4, 2), abs(-3), round(2.567, 2)
+----
+x|NULL|9|2|3|2.57
+
+query
+SELECT CASE WHEN 1 > 2 THEN 'no' WHEN 2 > 1 THEN 'yes' END, CASE 3 WHEN 3 THEN 'three' ELSE 'other' END
+----
+yes|three
+
+query
+SELECT 5 BETWEEN 1 AND 10, 3 IN (1, 2, 3), 4 NOT IN (1, 2), NULL IS NULL, 'Abc' ILIKE 'a%'
+----
+true|true|true|true|true
+
+query
+SELECT NULL = NULL, NULL AND false, NULL OR true, 1 IS DISTINCT FROM NULL
+----
+NULL|false|true|true
+
+statement ok
+UPDATE users SET age = age + 1, score = score * 2 WHERE name = 'Bob'
+
+query
+SELECT age, score FROM users WHERE name = 'Bob'
+----
+26|14.5
+
+statement ok
+DELETE FROM users WHERE age IS NULL
+
+query
+SELECT count(*) FROM users
+----
+3
+
+query
+INSERT INTO users (name) VALUES ('Eve') RETURNING id, name, score, active
+----
+5|Eve|0|true
+
+query
+UPDATE users SET name = upper(name) WHERE id = 5 RETURNING name
+----
+EVE
+
+query
+DELETE FROM users WHERE id = 5 RETURNING id, name, email, age
+----
+5|EVE|NULL|NULL
+
+statement error does not exist
+SELECT nope FROM users
+
+statement error relation "missing" does not exist
+SELECT * FROM missing
+
+statement error syntax error at line 1
+SELEC 1
+
+statement error division by zero
+SELECT 1 / 0

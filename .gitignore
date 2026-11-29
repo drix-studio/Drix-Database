@@ -1,0 +1,13 @@
+/target
+/drix-data
+node_modules/
+/studio/dist/*
+!/studio/dist/.gitkeep
+/desktop/src-tauri/target
+/desktop/src-tauri/gen
+.DS_Store
+*.log
+
+# local config created by install.sh
+/drix.toml
+/desktop/src-tauri/binaries

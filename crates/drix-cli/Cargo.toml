@@ -1,0 +1,17 @@
+[package]
+name = "drix-cli"
+version.workspace = true
+edition.workspace = true
+description = "drix — interactive SQL shell for DrixDB"
+
+[[bin]]
+name = "drix"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+clap = { version = "4", features = ["derive", "env"] }
+ureq = { version = "2", features = ["json"] }
+rustyline = "14"
+rpassword = "7"
+unicode-width = "0.1"

@@ -1,0 +1,16 @@
+{
+  "name": "drix-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "sidecar": "bash scripts/prepare-sidecar.sh",
+    "dev": "bash scripts/prepare-sidecar.sh && tauri dev",
+    "build": "bash scripts/build.sh",
+    "tauri": "tauri",
+    "icons": "tauri icon ../studio/public/icon-512.png",
+    "build:dmg": "bash scripts/build.sh --dmg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6"
+  }
+}

@@ -1,0 +1,11 @@
+# Copy to drix.toml (read from the working directory) or pass with --config.
+host = "127.0.0.1"          # use "0.0.0.0" to accept connections from other devices (e.g. your phone)
+port = 7070
+data_dir = "./drix-data"
+cache_mb = 128               # buffer pool size
+fsync = true                 # durable commits; only disable for throwaway data
+cors_origins = ["*"]         # restrict in production, e.g. ["https://app.example.com"]
+token_ttl_hours = 168        # sign-in tokens last 7 days
+max_result_rows = 10000      # cap on rows returned by one statement over HTTP
+auto_backup_hours = 0        # e.g. 24 for a daily snapshot
+auto_backup_keep = 7

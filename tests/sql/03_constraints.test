@@ -1,0 +1,101 @@
+statement ok
+CREATE TABLE authors (id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE)
+
+statement ok
+CREATE TABLE books (
+  id SERIAL PRIMARY KEY,
+  author_id INT NOT NULL REFERENCES authors(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  pages INT CHECK (pages > 0),
+  editor_id INT REFERENCES authors(id) ON DELETE SET NULL
+)
+
+statement ok
+INSERT INTO authors (name) VALUES ('Tolkien'), ('Austen'), ('Orwell')
+
+statement ok
+INSERT INTO books (author_id, title, pages, editor_id) VALUES (1, 'The Hobbit', 310, 3), (1, 'Silmarillion', 365, NULL), (2, 'Emma', 474, 3)
+
+statement error violates not-null constraint
+INSERT INTO books (author_id, title) VALUES (1, NULL)
+
+statement error violates check constraint
+INSERT INTO books (author_id, title, pages) VALUES (1, 'Bad', -5)
+
+statement error violates foreign key constraint
+INSERT INTO books (author_id, title) VALUES (99, 'Ghost')
+
+statement error duplicate key value violates unique constraint "authors_name_key"
+INSERT INTO authors (name) VALUES ('Austen')
+
+statement error value too long
+CREATE TABLE short (code VARCHAR(3)); INSERT INTO short VALUES ('ABCD')
+
+statement ok
+INSERT INTO authors (name) VALUES ('Austen') ON CONFLICT (name) DO NOTHING
+
+query
+INSERT INTO authors (id, name) VALUES (2, 'Jane Austen') ON CONFLICT (id) DO UPDATE SET name = excluded.name RETURNING id, name
+----
+2|Jane Austen
+
+query
+SELECT count(*) FROM authors
+----
+3
+
+statement error violates foreign key constraint
+DELETE FROM authors WHERE id = 99 OR id = 2 AND false OR id = 3 AND false; UPDATE authors SET id = 50 WHERE id = 1
+
+statement ok
+DELETE FROM authors WHERE id = 3
+
+query
+SELECT title, editor_id FROM books ORDER BY id
+----
+The Hobbit|NULL
+Silmarillion|NULL
+Emma|NULL
+
+statement ok
+DELETE FROM authors WHERE id = 1
+
+query
+SELECT title FROM books ORDER BY id
+----
+Emma
+
+statement ok
+CREATE TABLE strict_parent (id INT PRIMARY KEY)
+
+statement ok
+CREATE TABLE strict_child (id INT PRIMARY KEY, parent_id INT REFERENCES strict_parent(id))
+
+statement ok
+INSERT INTO strict_parent VALUES (1); INSERT INTO strict_child VALUES (1, 1)
+
+statement error violates foreign key constraint
+DELETE FROM strict_parent
+
+statement error cannot drop table strict_parent
+DROP TABLE strict_parent
+
+statement ok
+DROP TABLE strict_child, strict_parent
+
+statement ok
+CREATE TABLE typed (u UUID DEFAULT gen_random_uuid(), j JSON, d DATE, ts TIMESTAMP, n DECIMAL, b BYTES)
+
+statement ok
+INSERT INTO typed (j, d, ts, n, b) VALUES ('{"a": {"b": [1, 2, 3]}, "name": "x"}', '2024-02-29', '2024-03-01 12:30:00', '12.3400', '\x00ff')
+
+query
+SELECT length(u::text), j->'a'->'b'->1, j->>'name', d + 1, extract(year FROM ts), n * 2, b FROM typed
+----
+36|2|x|2024-03-01|2024|24.68|\x00ff
+
+statement error invalid integer
+CREATE TABLE ints (i INT); INSERT INTO ints VALUES ('abc')
+
+statement error out of range for type INT
+INSERT INTO ints VALUES (3000000000)

@@ -1,0 +1,65 @@
+statement ok
+CREATE TABLE acct (id INT PRIMARY KEY, balance INT NOT NULL)
+
+statement ok
+INSERT INTO acct VALUES (1, 100), (2, 50)
+
+statement ok
+BEGIN
+
+statement ok
+UPDATE acct SET balance = balance - 30 WHERE id = 1
+
+statement ok
+UPDATE acct SET balance = balance + 30 WHERE id = 2
+
+query
+SELECT balance FROM acct ORDER BY id
+----
+70
+80
+
+statement ok
+ROLLBACK
+
+query
+SELECT balance FROM acct ORDER BY id
+----
+100
+50
+
+statement ok
+BEGIN; UPDATE acct SET balance = 0 WHERE id = 2; COMMIT
+
+query
+SELECT balance FROM acct WHERE id = 2
+----
+0
+
+statement ok
+BEGIN
+
+statement error duplicate key
+INSERT INTO acct VALUES (1, 1)
+
+statement error current transaction is aborted
+SELECT 1
+
+query
+COMMIT
+----
+ROLLBACK 0
+
+statement error duplicate key
+INSERT INTO acct VALUES (3, 3), (3, 4)
+
+query
+SELECT count(*) FROM acct
+----
+2
+
+statement ok
+BEGIN; CREATE TABLE tmp (x INT); INSERT INTO tmp VALUES (1); ROLLBACK
+
+statement error relation "tmp" does not exist
+SELECT * FROM tmp

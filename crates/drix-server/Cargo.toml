@@ -1,0 +1,34 @@
+[package]
+name = "drix-server"
+version.workspace = true
+edition.workspace = true
+description = "DrixDB server (drixd): HTTP/JSON API, auto REST, realtime and the Studio UI"
+
+[[bin]]
+name = "drixd"
+path = "src/main.rs"
+
+[dependencies]
+drix-core.workspace = true
+drix-engine.workspace = true
+drix-storage.workspace = true
+drix-sql.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+parking_lot.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+rand.workspace = true
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["ws", "macros"] }
+tower-http = { version = "0.6", features = ["cors", "compression-gzip", "trace"] }
+futures-util = "0.3"
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+rust-embed = { version = "8", features = ["include-exclude"] }
+mime_guess = "2"
+toml = "0.8"
+clap = { version = "4", features = ["derive", "env"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

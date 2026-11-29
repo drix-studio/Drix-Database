@@ -1,0 +1,25 @@
+[package]
+name = "drix-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Drix DB desktop app with a built-in local DrixDB server"
+
+[lib]
+name = "drix_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+rand = "0.8"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+lto = "thin"
+opt-level = "s"
+strip = true

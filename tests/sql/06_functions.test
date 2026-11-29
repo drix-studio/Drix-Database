@@ -1,0 +1,88 @@
+statement ok
+CREATE FUNCTION add_tax(price DECIMAL, rate DECIMAL) RETURNS DECIMAL LANGUAGE sql IMMUTABLE AS $$ SELECT round(price * (1 + rate), 2) $$
+
+query
+SELECT add_tax(100, 0.25)
+----
+125
+
+statement ok
+CREATE TABLE products (id INT PRIMARY KEY, name TEXT, price DECIMAL)
+
+statement ok
+INSERT INTO products VALUES (1, 'Pen', 10), (2, 'Book', 20)
+
+query
+SELECT name, add_tax(price, 0.1) FROM products ORDER BY id
+----
+Pen|11
+Book|22
+
+statement ok
+CREATE FUNCTION product_count() RETURNS BIGINT STABLE RETURN (SELECT count(*) FROM products)
+
+query
+SELECT product_count()
+----
+2
+
+statement ok
+CREATE FUNCTION fact(n INT) RETURNS BIGINT AS $$ SELECT CASE WHEN n <= 1 THEN 1 ELSE n * fact(n - 1) END $$
+
+query
+SELECT fact(10)
+----
+3628800
+
+statement error already exists
+CREATE FUNCTION fact(n INT) RETURNS INT AS $$ SELECT 1 $$
+
+statement ok
+CREATE OR REPLACE FUNCTION greet(who TEXT) RETURNS TEXT AS $$ SELECT 'Hello, ' || who || '!' $$
+
+query
+SELECT greet('Drix')
+----
+Hello, Drix!
+
+statement error does not exist
+SELECT nonexistent_fn(1)
+
+statement error in function body
+CREATE FUNCTION broken() RETURNS INT AS $$ SELECT x FROM nowhere $$
+
+statement ok
+DROP FUNCTION greet
+
+statement error does not exist
+SELECT greet('x')
+
+query
+SELECT date_trunc('month', timestamp '2024-05-17 10:11:12'), date_part('dow', timestamp '2024-05-17 00:00:00')
+----
+2024-05-01 00:00:00|5
+
+query
+SELECT split_part('a,b,c', ',', 2), lpad('7', 3, '0'), starts_with('drixdb', 'drix'), initcap('hello world')
+----
+b|007|true|Hello World
+
+query
+SELECT json_build_object('a', 1, 'b', 'two')->>'b', json_array_length('[1,2,3]')
+----
+two|3
+
+# a sub-query inside a function body must be re-evaluated for every argument value
+statement ok
+CREATE TABLE tags (item INT, tag TEXT)
+
+statement ok
+INSERT INTO tags VALUES (1, 'red'), (2, 'blue')
+
+statement ok
+CREATE FUNCTION has_tag(i INT, t TEXT) RETURNS BOOL STABLE AS $$ SELECT EXISTS (SELECT 1 FROM tags WHERE item = i AND tag = t) $$
+
+query
+SELECT has_tag(1, 'red'), has_tag(2, 'red'), has_tag(2, 'blue'), has_tag(3, 'blue')
+----
+true|false|true|false

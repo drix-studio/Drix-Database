@@ -1,0 +1,192 @@
+# Row level security, grants and roles
+
+statement ok
+CREATE TABLE notes (id SERIAL PRIMARY KEY, owner TEXT NOT NULL DEFAULT current_user, body TEXT, public BOOL DEFAULT false)
+
+statement ok
+CREATE USER alice WITH PASSWORD 'alice-password'
+
+statement ok
+CREATE USER bob WITH PASSWORD 'bob-password'
+
+statement ok
+CREATE ROLE editors
+
+statement ok
+GRANT editors TO bob
+
+statement ok
+GRANT SELECT, INSERT, UPDATE, DELETE ON notes TO authenticated
+
+statement ok
+INSERT INTO notes (owner, body, public) VALUES ('alice', 'alice private', false), ('alice', 'alice public', true), ('bob', 'bob private', false)
+
+statement ok
+ALTER TABLE notes ENABLE ROW LEVEL SECURITY
+
+session alice
+
+query
+SELECT count(*) FROM notes
+----
+0
+
+session admin
+
+statement ok
+CREATE POLICY read_own ON notes FOR SELECT TO authenticated USING (owner = current_user OR public)
+
+statement ok
+CREATE POLICY write_own ON notes FOR INSERT TO authenticated WITH CHECK (owner = current_user)
+
+statement ok
+CREATE POLICY update_own ON notes FOR UPDATE TO authenticated USING (owner = current_user) WITH CHECK (owner = current_user)
+
+statement ok
+CREATE POLICY editors_delete ON notes FOR DELETE TO editors USING (true)
+
+session alice
+
+query sorted
+SELECT body FROM notes
+----
+alice private
+alice public
+
+statement ok
+INSERT INTO notes (body) VALUES ('alice new')
+
+statement error violates row-level security policy
+INSERT INTO notes (owner, body) VALUES ('bob', 'forged')
+
+query
+UPDATE notes SET body = 'hacked' WHERE owner = 'bob'
+----
+UPDATE 0
+
+statement error violates row-level security policy
+UPDATE notes SET owner = 'bob' WHERE body = 'alice new'
+
+query
+DELETE FROM notes
+----
+DELETE 0
+
+statement error permission denied
+CREATE TABLE evil (x INT)
+
+statement error permission denied
+ALTER TABLE notes DISABLE ROW LEVEL SECURITY
+
+session bob
+
+query sorted
+SELECT body FROM notes
+----
+alice public
+bob private
+
+query
+DELETE FROM notes WHERE body = 'alice public'
+----
+DELETE 1
+
+session anon
+
+statement error permission denied for table notes
+SELECT * FROM notes
+
+session admin
+
+query
+SELECT count(*) FROM notes
+----
+3
+
+# security definer function can read what the caller cannot
+statement ok
+CREATE FUNCTION total_notes() RETURNS BIGINT SECURITY DEFINER AS $$ SELECT count(*) FROM notes $$
+
+statement ok
+CREATE FUNCTION visible_notes() RETURNS BIGINT AS $$ SELECT count(*) FROM notes $$
+
+session alice
+
+query
+SELECT total_notes(), visible_notes()
+----
+3|2
+
+session admin
+
+# policies with sub-queries on other tables
+statement ok
+CREATE TABLE memberships (user_name TEXT, project INT)
+
+statement ok
+CREATE TABLE tasks (id INT PRIMARY KEY, project INT, title TEXT)
+
+statement ok
+INSERT INTO memberships VALUES ('alice', 1), ('bob', 2)
+
+statement ok
+INSERT INTO tasks VALUES (1, 1, 'a1'), (2, 1, 'a2'), (3, 2, 'b1')
+
+statement ok
+GRANT SELECT ON tasks, memberships TO public
+
+statement ok
+ALTER TABLE tasks ENABLE ROW LEVEL SECURITY
+
+statement ok
+CREATE POLICY member_read ON tasks FOR SELECT USING (EXISTS (SELECT 1 FROM memberships m WHERE m.project = tasks.project AND m.user_name = current_user))
+
+session alice
+
+query
+SELECT title FROM tasks ORDER BY id
+----
+a1
+a2
+
+session bob
+
+query
+SELECT title FROM tasks ORDER BY id
+----
+b1
+
+session admin
+
+statement ok
+REVOKE SELECT ON tasks FROM public
+
+session bob
+
+statement error permission denied
+SELECT * FROM tasks
+
+session admin
+
+statement error cannot drop built-in role
+DROP ROLE anon
+
+statement ok
+DROP USER bob
+
+statement error does not exist
+DROP ROLE bob
+
+# session_user / current_user_id() keep referring to the caller inside SECURITY DEFINER
+statement ok
+CREATE USER dora WITH PASSWORD 'dora-password'
+
+statement ok
+CREATE FUNCTION who() RETURNS TEXT SECURITY DEFINER AS $$ SELECT current_user || '/' || session_user $$
+
+session dora
+
+query
+SELECT who(), current_user, session_user
+----
+admin/dora|dora|dora

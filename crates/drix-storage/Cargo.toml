@@ -1,0 +1,12 @@
+[package]
+name = "drix-storage"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+drix-core.workspace = true
+parking_lot.workspace = true
+crc32fast.workspace = true
+
+[dev-dependencies]
+rand.workspace = true

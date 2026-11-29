@@ -1,0 +1,20 @@
+[package]
+name = "drix-engine"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+drix-core.workspace = true
+drix-storage.workspace = true
+drix-sql.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+rand.workspace = true
+argon2 = "0.5"
+
+[dev-dependencies]
+drix-core.workspace = true
+drix-storage.workspace = true

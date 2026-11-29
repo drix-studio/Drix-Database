@@ -1,0 +1,64 @@
+statement ok
+CREATE TABLE items (id INT PRIMARY KEY, name TEXT)
+
+statement ok
+INSERT INTO items VALUES (1, 'a'), (2, 'b')
+
+statement ok
+ALTER TABLE items ADD COLUMN qty INT NOT NULL DEFAULT 5
+
+query
+SELECT id, name, qty FROM items ORDER BY id
+----
+1|a|5
+2|b|5
+
+statement ok
+ALTER TABLE items RENAME COLUMN name TO title
+
+query
+SELECT title FROM items WHERE id = 2
+----
+b
+
+statement ok
+ALTER TABLE items DROP COLUMN qty
+
+query
+SELECT * FROM items ORDER BY id
+----
+1|a
+2|b
+
+statement ok
+ALTER TABLE items RENAME TO things
+
+query
+SELECT count(*) FROM things
+----
+2
+
+statement ok
+ALTER TABLE things ADD COLUMN code TEXT UNIQUE
+
+statement ok
+UPDATE things SET code = 'X' WHERE id = 1
+
+statement error duplicate key
+UPDATE things SET code = 'X' WHERE id = 2
+
+statement ok
+TRUNCATE things
+
+query
+SELECT count(*) FROM things
+----
+0
+
+statement ok
+VACUUM
+
+query
+SHOW TABLES
+----
+things|3|0|false
